@@ -1,0 +1,286 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Echo Experiences Prototype Player</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      --bg: #050509;
+      --panel: #111827;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.15);
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at top, #020617 0, #020617 30%, #000 100%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .shell {
+      width: 100%;
+      max-width: 420px;
+      padding: 24px;
+      border-radius: 24px;
+      background: linear-gradient(145deg, #020617, #020617 30%, #020814);
+      box-shadow:
+        0 0 0 1px rgba(148, 163, 184, 0.12),
+        0 24px 60px rgba(15, 23, 42, 0.9);
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .title-block h1 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+    .title-block p {
+      margin: 4px 0 0;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .track-panel {
+      margin-top: 12px;
+      padding: 14px 16px;
+      border-radius: 18px;
+      background: radial-gradient(circle at top left, rgba(56, 189, 248, 0.09), transparent 60%);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+    }
+    .track-title {
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+    .track-sub {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .progress-row {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .time {
+      font-size: 0.7rem;
+      color: var(--muted);
+      width: 32px;
+      text-align: center;
+    }
+    .progress {
+      flex: 1;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--accent), #4ade80);
+    }
+    .controls-row {
+      margin-top: 16px;
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+    }
+    button {
+      border: none;
+      cursor: pointer;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      padding: 8px 16px;
+      background: #020617;
+      color: var(--text);
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button.primary {
+      background: var(--accent);
+      color: #0b1120;
+      border-color: transparent;
+      font-weight: 600;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    .status {
+      margin-top: 14px;
+      font-size: 0.7rem;
+      color: var(--muted);
+      text-align: center;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      margin-top: 6px;
+      font-size: 0.7rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="header">
+      <div class="title-block">
+        <h1>Echo Experiences Prototype</h1>
+        <p>Single Experience · Single Room · Synced Play/Pause</p>
+      </div>
+      <div class="badge">Demo Room</div>
+    </div>
+
+    <div class="track-panel">
+      <div class="track-title" id="trackTitle">Loading track…</div>
+      <div class="track-sub">From demo_experience01</div>
+
+      <div class="progress-row">
+        <div class="time" id="currentTime">0:00</div>
+        <div class="progress" id="progressBar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <div class="time" id="duration">0:00</div>
+      </div>
+
+      <div class="controls-row">
+        <button id="playBtn" class="primary">▶ Play</button>
+        <button id="pauseBtn">⏸ Pause</button>
+      </div>
+
+      <div class="status">
+        <div>WebSocket sync: <span id="wsStatus">connecting…</span></div>
+        <div class="pill" id="rolePill">Host mode (hardcoded)</div>
+      </div>
+    </div>
+  </div>
+
+  <audio id="audio" preload="metadata"></audio>
+
+  <script>
+    const audio = document.getElementById('audio');
+    const trackTitleEl = document.getElementById('trackTitle');
+    const currentTimeEl = document.getElementById('currentTime');
+    const durationEl = document.getElementById('duration');
+    const progressBar = document.getElementById('progressBar');
+    const progressFill = document.getElementById('progressFill');
+    const playBtn = document.getElementById('playBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const wsStatusEl = document.getElementById('wsStatus');
+
+    const IS_HOST = true;
+
+    fetch('/api/experiences/demo_experience01')
+      .then(r => r.json())
+      .then(exp => {
+        const track = exp.tracks[0];
+        trackTitleEl.textContent = track.title;
+        audio.src = track.src;
+      })
+      .catch(err => {
+        console.error('Failed to load experience', err);
+        trackTitleEl.textContent = 'Error loading experience';
+      });
+
+    function formatTime(sec) {
+      if (!isFinite(sec)) return '0:00';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return m + ':' + String(s).padStart(2, '0');
+    }
+
+    audio.addEventListener('timeupdate', () => {
+      currentTimeEl.textContent = formatTime(audio.currentTime);
+      const pct = (audio.currentTime / (audio.duration || 1)) * 100;
+      progressFill.style.width = pct + '%';
+    });
+
+    audio.addEventListener('loadedmetadata', () => {
+      durationEl.textContent = formatTime(audio.duration);
+    });
+
+    progressBar.addEventListener('click', (e) => {
+      const rect = progressBar.getBoundingClientRect();
+      const ratio = (e.clientX - rect.left) / rect.width;
+      const newTime = ratio * (audio.duration || 0);
+      audio.currentTime = newTime;
+      if (IS_HOST && ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'seek', time: newTime }));
+      }
+    });
+
+    playBtn.addEventListener('click', () => {
+      audio.play();
+      if (IS_HOST && ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'play' }));
+      }
+    });
+
+    pauseBtn.addEventListener('click', () => {
+      audio.pause();
+      if (IS_HOST && ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'pause' }));
+      }
+    });
+
+    let ws;
+    function connectWs() {
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      ws = new WebSocket(proto + '://' + location.host);
+      wsStatusEl.textContent = 'connecting…';
+
+      ws.onopen = () => {
+        wsStatusEl.textContent = 'connected';
+      };
+      ws.onclose = () => {
+        wsStatusEl.textContent = 'disconnected – retrying…';
+        setTimeout(connectWs, 1500);
+      };
+      ws.onerror = () => {
+        wsStatusEl.textContent = 'error';
+      };
+      ws.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(event.data);
+          if (msg.type === 'play') {
+            audio.play();
+          } else if (msg.type === 'pause') {
+            audio.pause();
+          } else if (msg.type === 'seek' && typeof msg.time === 'number') {
+            audio.currentTime = msg.time;
+          }
+        } catch (e) {
+          console.error('Invalid ws message', event.data);
+        }
+      };
+    }
+    connectWs();
+  </script>
+</body>
+</html>
